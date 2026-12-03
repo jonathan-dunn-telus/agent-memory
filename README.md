@@ -104,8 +104,8 @@ MCP registration
   ✓ Gemini CLI   updated
 
 Importing sessions
-  ████████████████████████ 9,572/9,572 files · 1,250,509 turns · 278s
-  ✓ 9,568 files · +1,250,509 turns · +5,215 sessions · 21,922 redactions · 278.0s
+  ████████████████████████ 9,575/9,575 files · 1,252,535 turns · 311s
+  ✓ 9,575 changed files · +1,252,535 turns · +5,219 sessions · 21,941 redactions · 310.8s
 
 Ready. Start a new harness session and ask:
   "Search my past sessions for …"
@@ -217,7 +217,7 @@ Measured on an Apple Silicon laptop against real local history. Full rebuild inc
 | Metric | Value |
 |---|---|
 | Indexed history | **1.25M turns**, 5,215 sessions, 4.6 GB SQLite |
-| Full rebuild | **4m38s** from 9.5 GB of JSONL |
+| Full rebuild | **4m38s–5m11s** from 9.5 GB of JSONL |
 | Incremental import | **1–3 s** for 9,570 files (a handful changed) |
 | Warm search | **10–20 ms** |
 | Binary size | **3.8 MB** |
