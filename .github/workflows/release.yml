@@ -48,6 +48,4 @@ jobs:
           archive: agent-memory-${{ matrix.target }}
           checksum: sha256
           build-tool: ${{ matrix.build-tool || 'cargo' }}
-          tar: ${{ matrix.target != 'x86_64-pc-windows-msvc' && 'unix' || '' }}
-          zip: ${{ matrix.target == 'x86_64-pc-windows-msvc' && 'windows' || '' }}
           token: ${{ secrets.GITHUB_TOKEN }}
