@@ -289,7 +289,7 @@ pub fn install(home: &Path, dry_run: bool, no_ingest: bool) -> Result<()> {
     }
     if !dry_run && !no_ingest {
         println!();
-        println!("First ingest (this can take a few minutes)…");
+        println!("Importing session data…");
         ingest(home, false, false, &[])?;
     } else if dry_run {
         println!(
