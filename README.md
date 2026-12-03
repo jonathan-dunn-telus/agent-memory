@@ -240,6 +240,7 @@ src/
   mcp.rs           JSON-RPC stdio server
   redact.rs        secret patterns
   search.rs        search, read, sessions, SQL, stats
+  ui.rs            first-run output and import progress
   util.rs          time, text, locking, paths
 tests/
   integration.rs   end-to-end fixtures and MCP smoke test
