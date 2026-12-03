@@ -2,7 +2,7 @@
 name = "agent-memory"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.85"
 description = "Local, lossless session memory for coding agents. One binary, SQLite FTS5, CLI and MCP."
 license = "MIT"
 repository = "https://github.com/jonathan-dunn-telus/agent-memory"
