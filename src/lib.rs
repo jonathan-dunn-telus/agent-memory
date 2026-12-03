@@ -9,6 +9,7 @@ pub mod install;
 pub mod mcp;
 pub mod redact;
 pub mod search;
+pub mod ui;
 pub mod util;
 
 pub use cli::{run, Cli};

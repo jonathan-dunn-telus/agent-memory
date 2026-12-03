@@ -11,6 +11,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const MAX_FILE_MB: u64 = 256;
 
+#[derive(Debug, Clone, Copy)]
+pub struct IngestProgress {
+    pub done: usize,
+    pub total: usize,
+    pub turns: usize,
+    pub sessions: usize,
+    pub redactions: usize,
+    pub changed: usize,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct IngestSummary {
     pub files: usize,
@@ -84,6 +94,16 @@ fn prepare_session(
 }
 
 pub fn ingest(home: &Path, full: bool, quiet: bool, only: &[String]) -> Result<IngestSummary> {
+    ingest_with_progress(home, full, quiet, only, None)
+}
+
+pub fn ingest_with_progress(
+    home: &Path,
+    full: bool,
+    quiet: bool,
+    only: &[String],
+    mut progress: Option<&mut dyn FnMut(IngestProgress)>,
+) -> Result<IngestSummary> {
     let started = SystemTime::now();
     ensure_home(home)?;
     let config = Config::load(home)?;
@@ -109,9 +129,25 @@ pub fn ingest(home: &Path, full: bool, quiet: bool, only: &[String]) -> Result<I
     let total_files = sources.len();
     let mut summary = IngestSummary::default();
 
+    macro_rules! report_progress {
+        ($done:expr) => {
+            if let Some(callback) = progress.as_mut() {
+                (**callback)(IngestProgress {
+                    done: $done,
+                    total: total_files,
+                    turns: summary.turns,
+                    sessions: summary.sessions,
+                    redactions: summary.redactions,
+                    changed: summary.changed,
+                });
+            }
+        };
+    }
+
     for (index, source) in sources.iter().enumerate() {
         summary.files += 1;
         let Ok(meta) = fs::metadata(&source.path) else {
+            report_progress!(index + 1);
             continue;
         };
         if meta.len() > MAX_FILE_MB * 1024 * 1024 {
@@ -121,6 +157,7 @@ pub fn ingest(home: &Path, full: bool, quiet: bool, only: &[String]) -> Result<I
                 meta.len() / 1_000_000,
                 MAX_FILE_MB
             );
+            report_progress!(index + 1);
             continue;
         }
         let path_string = source.path.to_string_lossy().to_string();
@@ -129,6 +166,7 @@ pub fn ingest(home: &Path, full: bool, quiet: bool, only: &[String]) -> Result<I
         if !full {
             if let Ok(Some((old_mtime, old_size))) = db.file_state(&path_string) {
                 if old_mtime == mtime && old_size == size {
+                    report_progress!(index + 1);
                     continue;
                 }
             }
@@ -141,6 +179,7 @@ pub fn ingest(home: &Path, full: bool, quiet: bool, only: &[String]) -> Result<I
                 if summary.errors <= 5 {
                     eprintln!("warning: {}: {error}", source.path.display());
                 }
+                report_progress!(index + 1);
                 continue;
             }
         };
@@ -179,14 +218,7 @@ pub fn ingest(home: &Path, full: bool, quiet: bool, only: &[String]) -> Result<I
             file_turns,
         )?;
         summary.changed += 1;
-        if !quiet && (index + 1) % 250 == 0 {
-            eprintln!(
-                "  {}/{} files, {} turns…",
-                index + 1,
-                total_files,
-                summary.turns
-            );
-        }
+        report_progress!(index + 1);
     }
 
     if full {
@@ -195,7 +227,7 @@ pub fn ingest(home: &Path, full: bool, quiet: bool, only: &[String]) -> Result<I
     db.set_meta("last_ingest", &now_s().to_string())?;
     secure(home);
     summary.seconds = started.elapsed().map(|d| d.as_secs_f64()).unwrap_or(0.0);
-    if !quiet {
+    if !quiet && progress.is_none() {
         eprintln!(
             "ingested {}/{} files ({} changed): +{} turns, +{} sessions, {} redactions, {:.1}s",
             summary.files,
@@ -211,6 +243,44 @@ pub fn ingest(home: &Path, full: bool, quiet: bool, only: &[String]) -> Result<I
         }
     }
     Ok(summary)
+}
+
+pub fn summary_line(summary: &IngestSummary) -> String {
+    if summary.skipped_lock {
+        return "  ! another ingest is already running".to_string();
+    }
+    if summary.changed == 0 {
+        return format!(
+            "  ✓ index up to date · {} files scanned · {} new turns · {:.1}s",
+            summary.files, summary.turns, summary.seconds
+        );
+    }
+    let files = if summary.changed == 1 {
+        "changed file"
+    } else {
+        "changed files"
+    };
+    let turns = if summary.turns == 1 { "turn" } else { "turns" };
+    let sessions = if summary.sessions == 1 {
+        "session"
+    } else {
+        "sessions"
+    };
+    let mut line = format!(
+        "  ✓ {} {} · +{} {} · +{} {} · {} redactions · {:.1}s",
+        summary.changed,
+        files,
+        summary.turns,
+        turns,
+        summary.sessions,
+        sessions,
+        summary.redactions,
+        summary.seconds
+    );
+    if summary.errors > 0 {
+        line.push_str(&format!(" · {} warnings", summary.errors));
+    }
+    line
 }
 
 pub fn maybe_refresh(home: &Path, config: &Config, quiet: bool) {

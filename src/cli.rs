@@ -2,12 +2,13 @@ use crate::config::Config;
 use crate::db::Database;
 use crate::discover::discover;
 use crate::export::export;
-use crate::ingest::{ingest, maybe_refresh};
+use crate::ingest::{ingest, ingest_with_progress, maybe_refresh, summary_line};
 use crate::install;
 use crate::mcp;
 use crate::search::{
     format_hits, list_sessions, read_session, run_sql, search, stats, SearchOptions,
 };
+use crate::ui::Reporter;
 use crate::util::{db_path, default_home};
 use anyhow::{anyhow, Result};
 use clap::{Parser, Subcommand};
@@ -125,6 +126,9 @@ pub enum Command {
         dry_run: bool,
         #[arg(long)]
         no_ingest: bool,
+        /// Print full registration commands and paths
+        #[arg(long)]
+        verbose: bool,
     },
 }
 
@@ -164,7 +168,27 @@ pub fn run(cli: Cli) -> Result<()> {
                 .filter(|s| !s.is_empty())
                 .map(str::to_string)
                 .collect();
-            let summary = ingest(&home, full, quiet, &only)?;
+            let summary = if quiet || json {
+                ingest(&home, full, quiet, &only)?
+            } else {
+                let mut reporter = Reporter::new();
+                let summary = ingest_with_progress(
+                    &home,
+                    full,
+                    true,
+                    &only,
+                    Some(&mut |progress| {
+                        reporter.update(
+                            progress.done,
+                            progress.total,
+                            progress.turns,
+                            progress.redactions,
+                        )
+                    }),
+                )?;
+                reporter.finish(&summary_line(&summary));
+                summary
+            };
             if json {
                 println!("{}", serde_json::to_string_pretty(&summary.to_json())?);
             }
@@ -258,7 +282,11 @@ pub fn run(cli: Cli) -> Result<()> {
         }
         Command::Export { out } => export(&home, out.as_deref()),
         Command::Mcp => mcp::serve(&home),
-        Command::Install { dry_run, no_ingest } => install::install(&home, dry_run, no_ingest),
+        Command::Install {
+            dry_run,
+            no_ingest,
+            verbose,
+        } => install::install(&home, dry_run, no_ingest, verbose),
     }
 }
 

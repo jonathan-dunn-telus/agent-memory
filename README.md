@@ -81,6 +81,38 @@ agent-memory mcp                     # MCP stdio server
 
 Search is the product; `sql` is the escape hatch. The CLI and MCP server share the same query functions and the same database.
 
+## First run
+
+```text
+$ agent-memory install
+agent-memory 0.1.1
+Data       ~/.agent-memory
+Database   not created
+
+Harnesses
+  ✓ Claude Code  220 transcripts    ~/.claude/projects
+  ✓ omp          9,048 transcripts  ~/.omp/agent/sessions
+  ✓ Codex        226 transcripts    ~/.codex
+  ✓ OpenCode     9 sessions         ~/.local/share/opencode/opencode.db
+  – Gemini CLI   no sessions found
+
+MCP registration
+  ✓ Claude Code  updated
+  ✓ Codex        updated
+  ✓ OpenCode     updated
+  ✓ omp          updated
+  ✓ Gemini CLI   updated
+
+Importing sessions
+  ████████████████████████ 9,572/9,572 files · 1,250,509 turns · 278s
+  ✓ 9,568 files · +1,250,509 turns · +5,215 sessions · 21,922 redactions · 278.0s
+
+Ready. Start a new harness session and ask:
+  "Search my past sessions for …"
+```
+
+Use `install --dry-run` to preview every change, `--verbose` to print full registration commands, or `--no-ingest` to skip the import.
+
 ## Supported harnesses
 
 | Harness | Source | Status |

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — 2026-12-03
+
+- First-run installer now shows harness detection, MCP registration status, and live import progress.
+- Claude and Codex registrations are replaced on upgrade instead of being skipped.
+- `install --verbose` prints full registration commands; `--dry-run` remains side-effect free.
+- Requires Rust 1.85 (edition 2024 dependency baseline).
+
 ## 0.1.0 — 2026-12-03
 
 - Initial Rust release.
