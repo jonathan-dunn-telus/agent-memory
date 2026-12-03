@@ -28,6 +28,15 @@ fn command_entry(command: &[String]) -> Value {
     })
 }
 
+fn run_quiet(parts: &[String]) {
+    if parts.is_empty() {
+        return;
+    }
+    let mut command = Command::new(&parts[0]);
+    command.args(&parts[1..]);
+    let _ = command.output();
+}
+
 fn run_add(label: &str, parts: &[String]) -> bool {
     let mut command = Command::new(&parts[0]);
     command.args(&parts[1..]);
@@ -178,8 +187,18 @@ pub fn install(home: &Path, dry_run: bool, no_ingest: bool) -> Result<()> {
         ];
         parts.extend(command.clone());
         println!("Claude Code: {}", quote_command(&parts));
-        if !dry_run && run_add("Claude Code", &parts) {
-            wrote += 1;
+        if !dry_run {
+            run_quiet(&[
+                claude.to_string_lossy().to_string(),
+                "mcp".to_string(),
+                "remove".to_string(),
+                "--scope".to_string(),
+                "user".to_string(),
+                "agent-memory".to_string(),
+            ]);
+            if run_add("Claude Code", &parts) {
+                wrote += 1;
+            }
         }
     } else {
         println!("Claude Code: not detected");
@@ -195,8 +214,16 @@ pub fn install(home: &Path, dry_run: bool, no_ingest: bool) -> Result<()> {
         ];
         parts.extend(command.clone());
         println!("Codex: {}", quote_command(&parts));
-        if !dry_run && run_add("Codex", &parts) {
-            wrote += 1;
+        if !dry_run {
+            run_quiet(&[
+                codex.to_string_lossy().to_string(),
+                "mcp".to_string(),
+                "remove".to_string(),
+                "agent-memory".to_string(),
+            ]);
+            if run_add("Codex", &parts) {
+                wrote += 1;
+            }
         }
     } else {
         println!("Codex: not detected");
