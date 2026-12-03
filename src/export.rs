@@ -1,7 +1,6 @@
 use crate::db::Database;
 use crate::util::{fmt_ms, truncate};
 use anyhow::Result;
-use rusqlite::params;
 use std::fs;
 use std::path::Path;
 
@@ -97,7 +96,6 @@ pub fn export(home: &Path, out: Option<&Path>) -> Result<()> {
         fs::write(&path, lines.join("\n") + "\n")?;
         count += 1;
     }
-    let _ = params![];
     println!("wrote {count} digests to {}", out.display());
     println!("Index with qmd if installed:");
     println!(

@@ -2,8 +2,8 @@ use crate::adapters::Turn;
 use crate::db::Database;
 use crate::util::{fmt_ms, parse_since, truncate};
 use anyhow::{anyhow, Result};
+use rusqlite::params_from_iter;
 use rusqlite::types::Value;
-use rusqlite::{params_from_iter, Connection};
 use serde::Serialize;
 use std::path::Path;
 use std::sync::LazyLock;
@@ -487,12 +487,4 @@ pub fn stats(home: &Path, db: &Database) -> Result<String> {
         .query_row("SELECT COUNT(*) FROM turns", [], |row| row.get(0))?;
     lines.push(format!("total: {total} turns"));
     Ok(lines.join("\n"))
-}
-
-pub fn open_search_db(home: &Path) -> Result<Database> {
-    Database::open_read(home)
-}
-
-pub fn count_sessions(conn: &Connection) -> Result<i64> {
-    Ok(conn.query_row("SELECT COUNT(*) FROM sessions", [], |row| row.get(0))?)
 }

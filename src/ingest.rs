@@ -162,11 +162,11 @@ pub fn ingest(home: &Path, full: bool, quiet: bool, only: &[String]) -> Result<I
             } else {
                 format!("{}:{}", source.adapter.as_str(), path_string)
             };
-            let existed = db.file_state(&path_string).ok().flatten().is_some();
+            let new_session = !db.session_exists(&key)?;
             db.upsert_session(&key, &path_string, source.adapter.as_str(), &session.meta)?;
             let inserted = db.insert_turns(&key, &session.turns)?;
             summary.turns += inserted;
-            summary.sessions += usize::from(!existed);
+            summary.sessions += usize::from(new_session);
             file_sessions += 1;
             file_turns += inserted as i64;
         }

@@ -239,6 +239,14 @@ impl Database {
         Ok(sid)
     }
 
+    pub fn session_exists(&self, key: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .query_row("SELECT 1 FROM sessions WHERE key=?1", [key], |_| Ok(()))
+            .optional()?
+            .is_some())
+    }
+
     pub fn insert_turns(&mut self, key: &str, turns: &[Turn]) -> Result<usize> {
         let tx = self.conn.transaction()?;
         let mut inserted = 0usize;

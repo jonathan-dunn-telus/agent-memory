@@ -1,8 +1,6 @@
 use crate::config::Config;
 use crate::ingest::ingest;
-use crate::util::{
-    default_home, ensure_home, home_dir, quote_command, read_json, which, write_json_atomic,
-};
+use crate::util::{ensure_home, home_dir, quote_command, read_json, which, write_json_atomic};
 use anyhow::Result;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -274,10 +272,5 @@ pub fn install(home: &Path, dry_run: bool, no_ingest: bool) -> Result<()> {
         );
     }
     let _ = Config::load(home);
-    Ok(())
-}
-
-pub fn doctor_sources() -> Result<()> {
-    let _ = default_home();
     Ok(())
 }

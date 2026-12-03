@@ -8,7 +8,7 @@ use crate::mcp;
 use crate::search::{
     format_hits, list_sessions, read_session, run_sql, search, stats, SearchOptions,
 };
-use crate::util::{db_path, default_home, fmt_ms, now_s};
+use crate::util::{db_path, default_home};
 use anyhow::{anyhow, Result};
 use clap::{Parser, Subcommand};
 use rusqlite::Connection;
@@ -319,9 +319,4 @@ fn fts5_available() -> bool {
     Connection::open_in_memory()
         .and_then(|conn| conn.execute_batch("CREATE VIRTUAL TABLE t USING fts5(x)"))
         .is_ok()
-}
-
-#[allow(dead_code)]
-fn _unused_time() -> String {
-    format!("{} {}", now_s(), fmt_ms(None))
 }
