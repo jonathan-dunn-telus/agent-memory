@@ -1,0 +1,327 @@
+use crate::config::Config;
+use crate::db::Database;
+use crate::discover::discover;
+use crate::export::export;
+use crate::ingest::{ingest, maybe_refresh};
+use crate::install;
+use crate::mcp;
+use crate::search::{
+    format_hits, list_sessions, read_session, run_sql, search, stats, SearchOptions,
+};
+use crate::util::{db_path, default_home, fmt_ms, now_s};
+use anyhow::{anyhow, Result};
+use clap::{Parser, Subcommand};
+use rusqlite::Connection;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::Duration;
+
+const EXAMPLES: &str = "\
+Examples:
+  agent-memory doctor
+  agent-memory ingest
+  agent-memory search \"typesafe gateway\" --since 30d
+  agent-memory read omp:01a23c49 --from 400 --to 420
+  agent-memory sessions --harness omp
+  agent-memory sql \"select harness,count(*) from sessions group by harness\"
+  agent-memory mcp
+  agent-memory install --dry-run
+";
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "agent-memory",
+    version,
+    about = "Local, lossless session memory for coding agents",
+    long_about = "One binary. SQLite FTS5 over Claude Code, omp, Codex, OpenCode and Gemini CLI \
+session transcripts. Exposes the same index as a terminal CLI and an MCP stdio server.",
+    after_help = EXAMPLES
+)]
+pub struct Cli {
+    /// Data directory (default: ~/.agent-memory or AGENT_MEMORY_HOME)
+    #[arg(long, global = true, env = "AGENT_MEMORY_HOME", value_name = "DIR")]
+    pub home: Option<PathBuf>,
+
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Show detected sources, database and registration state
+    Doctor,
+    /// Incrementally import session transcripts
+    Ingest {
+        /// Drop and rebuild the index
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        quiet: bool,
+        /// Comma-separated adapters: claude,omp,codex,opencode,gemini
+        #[arg(long)]
+        only: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Search all past sessions
+    Search {
+        query: String,
+        #[arg(long)]
+        harness: Option<String>,
+        #[arg(long)]
+        cwd: Option<String>,
+        /// 7d, 24h, 2w or YYYY-MM-DD
+        #[arg(long)]
+        since: Option<String>,
+        #[arg(long, default_value_t = 10)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        no_refresh: bool,
+    },
+    /// Read a verbatim session window
+    Read {
+        session: String,
+        #[arg(long = "from", default_value_t = 1)]
+        from_seq: i64,
+        #[arg(long = "to", default_value_t = 0)]
+        to_seq: i64,
+        #[arg(long, default_value_t = 24_000)]
+        max_chars: usize,
+    },
+    /// List recent sessions
+    Sessions {
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long)]
+        harness: Option<String>,
+        #[arg(long)]
+        cwd: Option<String>,
+        #[arg(long)]
+        since: Option<String>,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+        /// Include helper sessions such as branch-name generation
+        #[arg(long = "all")]
+        include_trivial: bool,
+        #[arg(long)]
+        no_refresh: bool,
+    },
+    /// Run a read-only SELECT over the database
+    Sql { query: String },
+    /// Show counts and date ranges
+    Stats,
+    /// Write per-session Markdown digests for qmd
+    Export {
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Run the MCP stdio server
+    Mcp,
+    /// Detect harnesses and register the MCP server
+    Install {
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long)]
+        no_ingest: bool,
+    },
+}
+
+fn normalize_home(home: Option<PathBuf>) -> Result<PathBuf> {
+    let path = home.unwrap_or_else(default_home);
+    if path.is_absolute() {
+        Ok(path)
+    } else {
+        Ok(std::env::current_dir()?.join(path))
+    }
+}
+
+fn require_db(home: &std::path::Path) -> Result<()> {
+    if !db_path(home).exists() {
+        return Err(anyhow!(
+            "no index yet; run `agent-memory --home {} ingest`",
+            home.display()
+        ));
+    }
+    Ok(())
+}
+
+pub fn run(cli: Cli) -> Result<()> {
+    let home = normalize_home(cli.home)?;
+    match cli.command {
+        Command::Doctor => doctor(&home),
+        Command::Ingest {
+            full,
+            quiet,
+            only,
+            json,
+        } => {
+            let only: Vec<String> = only
+                .unwrap_or_default()
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect();
+            let summary = ingest(&home, full, quiet, &only)?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&summary.to_json())?);
+            }
+            Ok(())
+        }
+        Command::Search {
+            query,
+            harness,
+            cwd,
+            since,
+            limit,
+            json,
+            no_refresh,
+        } => {
+            require_db(&home)?;
+            let config = Config::load(&home)?;
+            if !no_refresh {
+                maybe_refresh(&home, &config, true);
+            }
+            let db = Database::open_read(&home)?;
+            let hits = search(
+                &db,
+                &SearchOptions {
+                    query: &query,
+                    harness: harness.as_deref(),
+                    cwd: cwd.as_deref(),
+                    since: since.as_deref(),
+                    limit,
+                },
+            )?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&hits)?);
+            } else {
+                println!("{}", format_hits(&hits, limit, false));
+            }
+            Ok(())
+        }
+        Command::Read {
+            session,
+            from_seq,
+            to_seq,
+            max_chars,
+        } => {
+            require_db(&home)?;
+            let db = Database::open_read(&home)?;
+            println!(
+                "{}",
+                read_session(&db, &session, from_seq, to_seq, max_chars)?
+            );
+            Ok(())
+        }
+        Command::Sessions {
+            query,
+            harness,
+            cwd,
+            since,
+            limit,
+            include_trivial,
+            no_refresh,
+        } => {
+            require_db(&home)?;
+            let config = Config::load(&home)?;
+            if !no_refresh {
+                maybe_refresh(&home, &config, true);
+            }
+            let db = Database::open_read(&home)?;
+            println!(
+                "{}",
+                list_sessions(
+                    &db,
+                    query.as_deref(),
+                    harness.as_deref(),
+                    cwd.as_deref(),
+                    since.as_deref(),
+                    limit,
+                    include_trivial
+                )?
+            );
+            Ok(())
+        }
+        Command::Sql { query } => {
+            require_db(&home)?;
+            println!("{}", run_sql(&home, &query, 200, Duration::from_secs(5))?);
+            Ok(())
+        }
+        Command::Stats => {
+            require_db(&home)?;
+            let db = Database::open_read(&home)?;
+            println!("{}", stats(&home, &db)?);
+            Ok(())
+        }
+        Command::Export { out } => export(&home, out.as_deref()),
+        Command::Mcp => mcp::serve(&home),
+        Command::Install { dry_run, no_ingest } => install::install(&home, dry_run, no_ingest),
+    }
+}
+
+fn doctor(home: &std::path::Path) -> Result<()> {
+    println!("agent-memory {}", env!("CARGO_PKG_VERSION"));
+    println!("sqlite: {}", rusqlite::version());
+    println!("fts5: {}", fts5_available());
+    println!("home: {}", home.display());
+    println!(
+        "db: {}{}",
+        db_path(home).display(),
+        if db_path(home).exists() {
+            ""
+        } else {
+            " (not created)"
+        }
+    );
+    let config = Config::load(home)?;
+    println!("redaction: {}", if config.redact { "on" } else { "off" });
+    println!();
+
+    let sources = discover(&config);
+    let mut by_adapter: HashMap<&str, Vec<&PathBuf>> = HashMap::new();
+    for source in &sources {
+        by_adapter
+            .entry(source.adapter.as_str())
+            .or_default()
+            .push(&source.path);
+    }
+    for name in ["claude", "omp", "codex", "opencode", "gemini"] {
+        let files = by_adapter.get(name).cloned().unwrap_or_default();
+        if files.is_empty() {
+            println!("{name:<9} no files found");
+            continue;
+        }
+        let root = files[0].parent().unwrap_or(files[0].as_path());
+        println!("{name:<9} {:>4} files  {}", files.len(), root.display());
+    }
+    println!();
+    let registrations = install::registered();
+    println!(
+        "registered: {}",
+        registrations
+            .iter()
+            .map(|(name, ok)| format!("{name}={}", if *ok { "yes" } else { "no" }))
+            .collect::<Vec<_>>()
+            .join("  ")
+    );
+    if db_path(home).exists() {
+        println!();
+        let db = Database::open_read(home)?;
+        println!("{}", stats(home, &db)?);
+    }
+    Ok(())
+}
+
+fn fts5_available() -> bool {
+    Connection::open_in_memory()
+        .and_then(|conn| conn.execute_batch("CREATE VIRTUAL TABLE t USING fts5(x)"))
+        .is_ok()
+}
+
+#[allow(dead_code)]
+fn _unused_time() -> String {
+    format!("{} {}", now_s(), fmt_ms(None))
+}
