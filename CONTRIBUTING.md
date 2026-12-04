@@ -22,7 +22,7 @@ Adapters must be streaming, tolerate malformed JSONL lines, and never read crede
 
 ## Design constraints
 
-- One binary, one SQLite database, no daemon, no runtime dependency.
+- One binary, no daemon, no runtime dependency. Safe and raw indexes are separate SQLite stores.
 - No network calls in the server or importer.
 - Read-only SQL only.
 - Keep the schema append-only: `UNIQUE(session_key, uid)` and `INSERT OR IGNORE`.

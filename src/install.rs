@@ -129,8 +129,10 @@ fn source_root(adapter: &str, path: &Path) -> PathBuf {
         let matched = match adapter {
             "claude" => name == Some("projects"),
             "omp" => name == Some("sessions") && parent == Some("agent"),
+            "pi" => name == Some("sessions") && parent == Some("agent"),
             "codex" => name == Some(".codex"),
             "gemini" => name == Some(".gemini"),
+            "antigravity" => name == Some("antigravity"),
             _ => false,
         };
         if matched {
@@ -206,6 +208,27 @@ pub fn registered() -> Vec<(&'static str, bool)> {
             .unwrap_or(false),
     ));
 
+    let pi = home.join(".pi/agent/mcp.json");
+    result.push((
+        "pi",
+        std::fs::read_to_string(pi)
+            .map(|text| text.contains("agent-memory"))
+            .unwrap_or(false),
+    ));
+
+    let antigravity = home.join(".gemini/config/mcp_config.json");
+    result.push((
+        "antigravity",
+        read_json(&antigravity)
+            .and_then(|value| {
+                value
+                    .get("mcpServers")
+                    .and_then(|servers| servers.get("agent-memory"))
+                    .map(|_| ())
+            })
+            .is_some(),
+    ));
+
     let gemini = home.join(".gemini/settings.json");
     result.push((
         "gemini",
@@ -252,6 +275,22 @@ fn pretty_path(path: &Path) -> String {
     }
 }
 
+fn antigravity_has_rows(path: &Path) -> bool {
+    let Ok(conn) = rusqlite::Connection::open_with_flags(
+        path,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    ) else {
+        return false;
+    };
+    conn.query_row(
+        "SELECT COUNT(*) FROM conversations_fts_content",
+        [],
+        |row| row.get::<_, i64>(0),
+    )
+    .map(|count| count > 0)
+    .unwrap_or(false)
+}
+
 fn print_harnesses(sources: &[Source]) {
     ui::section("Harnesses");
     let available = [
@@ -260,6 +299,8 @@ fn print_harnesses(sources: &[Source]) {
         ("codex", "Codex"),
         ("opencode", "OpenCode"),
         ("gemini", "Gemini CLI"),
+        ("pi", "pi"),
+        ("antigravity", "Antigravity"),
     ];
     for (adapter, label) in available {
         let paths: Vec<&PathBuf> = sources
@@ -271,14 +312,18 @@ fn print_harnesses(sources: &[Source]) {
             ui::item('–', label, "no sessions found");
             continue;
         }
-        let noun = if adapter == "opencode" {
+        if adapter == "antigravity" && !paths.iter().any(|path| antigravity_has_rows(path)) {
+            ui::item('–', label, "no conversations in local index");
+            continue;
+        }
+        let noun = if adapter == "opencode" || adapter == "antigravity" {
             "database".to_string()
         } else if paths.len() == 1 {
             "1 transcript".to_string()
         } else {
             format!("{} transcripts", paths.len())
         };
-        let root = if adapter == "opencode" {
+        let root = if adapter == "opencode" || adapter == "antigravity" {
             paths[0].clone()
         } else {
             source_root(adapter, paths[0])
@@ -389,6 +434,26 @@ fn register_harnesses(command: &[String], dry_run: bool, verbose: bool) -> usize
         ui::item('–', "omp", "not detected");
     }
 
+    let pi = home.join(".pi/agent/mcp.json");
+    if pi.exists() || home.join(".pi").exists() {
+        if dry_run {
+            ui::item('→', "pi", "would register");
+        } else {
+            match add_to_json(&pi, &["mcpServers"], &command_entry(command)) {
+                Ok(()) => {
+                    ui::item('✓', "pi", "updated");
+                    wrote += 1;
+                    if verbose {
+                        println!("      {}", pi.display());
+                    }
+                }
+                Err(error) => ui::item('!', "pi", &format!("skipped: {error}")),
+            }
+        }
+    } else {
+        ui::item('–', "pi", "not detected");
+    }
+
     let gemini = home.join(".gemini/settings.json");
     if gemini.exists() {
         if dry_run {
@@ -407,6 +472,26 @@ fn register_harnesses(command: &[String], dry_run: bool, verbose: bool) -> usize
         }
     } else {
         ui::item('–', "Gemini CLI", "not detected");
+    }
+
+    let antigravity = home.join(".gemini/config/mcp_config.json");
+    if antigravity.exists() || home.join(".gemini/antigravity").exists() {
+        if dry_run {
+            ui::item('→', "Antigravity", "would register");
+        } else {
+            match add_to_json(&antigravity, &["mcpServers"], &command_entry(command)) {
+                Ok(()) => {
+                    ui::item('✓', "Antigravity", "updated");
+                    wrote += 1;
+                    if verbose {
+                        println!("      {}", antigravity.display());
+                    }
+                }
+                Err(error) => ui::item('!', "Antigravity", &format!("skipped: {error}")),
+            }
+        }
+    } else {
+        ui::item('–', "Antigravity", "not detected");
     }
 
     wrote

@@ -86,6 +86,35 @@ pub fn discover(config: &Config) -> Vec<Source> {
         }
     }
 
+    if config.enabled("pi") {
+        let root = first_existing(vec![
+            config.path("pi").map(expand),
+            env_path("PI_HOME"),
+            Some(home.join(".pi")),
+        ]);
+        if let Some(root) = root {
+            let mut roots = vec![root.clone()];
+            let profiles = root.join("profiles");
+            if profiles.is_dir() {
+                if let Ok(entries) = std::fs::read_dir(&profiles) {
+                    for entry in entries.flatten() {
+                        if entry.path().is_dir() {
+                            roots.push(entry.path());
+                        }
+                    }
+                }
+            }
+            for current in roots {
+                for path in jsonl_files(&current.join("agent").join("sessions")) {
+                    sources.push(Source {
+                        adapter: Adapter::Pi,
+                        path,
+                    });
+                }
+            }
+        }
+    }
+
     if config.enabled("codex") {
         let root = first_existing(vec![
             config.path("codex").map(expand),
@@ -151,6 +180,33 @@ pub fn discover(config: &Config) -> Vec<Source> {
                         path,
                     });
                 }
+            }
+        }
+    }
+
+    if config.enabled("antigravity") {
+        let mut candidates = vec![
+            config.path("antigravity").map(expand),
+            env_path("ANTIGRAVITY_HOME"),
+            Some(home.join(".gemini/antigravity")),
+            Some(home.join(".antigravity")),
+        ];
+        if cfg!(windows) {
+            if let Some(appdata) = env_path("APPDATA") {
+                candidates.push(Some(appdata.join("Antigravity")));
+            }
+        }
+        if let Some(root) = first_existing(candidates) {
+            let db = if root.is_dir() {
+                root.join("conversation_summaries.db")
+            } else {
+                root
+            };
+            if db.is_file() {
+                sources.push(Source {
+                    adapter: Adapter::Antigravity,
+                    path: db,
+                });
             }
         }
     }

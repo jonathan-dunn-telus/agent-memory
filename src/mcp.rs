@@ -9,7 +9,7 @@ use std::path::Path;
 use std::time::Duration;
 
 const INSTRUCTIONS: &str = "This server searches the user's past coding sessions across \
-Claude Code, omp, Codex, OpenCode and Gemini CLI. Use it before asking the user to repeat \
+Claude Code, omp, pi, Codex, OpenCode, Gemini CLI and Antigravity. Use it before asking the user to repeat \
 prior context: when they say \"last time\", \"we fixed\", \"that repo\", \"remind me\", or \
 reference an earlier decision, call search first. Search handles both natural language and \
 exact identifiers (file paths, env vars, error strings). Follow a hit with read to get the \
@@ -25,7 +25,7 @@ fn tools() -> Value {
                 "type": "object",
                 "properties": {
                     "query": {"type": "string"},
-                    "harness": {"type": "string", "description": "claude, omp, codex, opencode, gemini"},
+                    "harness": {"type": "string", "description": "claude, omp, pi, codex, opencode, gemini, antigravity"},
                     "cwd": {"type": "string"},
                     "since": {"type": "string", "description": "7d, 24h, 2w or YYYY-MM-DD"},
                     "limit": {"type": "integer"}

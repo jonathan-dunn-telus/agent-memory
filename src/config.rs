@@ -28,10 +28,18 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        let sources = ["claude", "omp", "codex", "opencode", "gemini"]
-            .into_iter()
-            .map(|name| (name.to_string(), true))
-            .collect();
+        let sources = [
+            "claude",
+            "omp",
+            "codex",
+            "opencode",
+            "gemini",
+            "pi",
+            "antigravity",
+        ]
+        .into_iter()
+        .map(|name| (name.to_string(), true))
+        .collect();
         Self {
             sources,
             paths: HashMap::new(),

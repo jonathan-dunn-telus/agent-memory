@@ -7,6 +7,7 @@ pub mod export;
 pub mod ingest;
 pub mod install;
 pub mod mcp;
+pub mod raw;
 pub mod redact;
 pub mod render;
 pub mod search;

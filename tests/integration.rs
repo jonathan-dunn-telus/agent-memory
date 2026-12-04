@@ -1,6 +1,7 @@
 use agent_memory::db::Database;
 use agent_memory::ingest::ingest;
 use agent_memory::search::{read_session, run_sql, search, SearchOptions};
+use rusqlite::Connection;
 use serde_json::json;
 use std::fs;
 use std::io::Write;
@@ -64,7 +65,7 @@ fn fixture_home() -> tempfile::TempDir {
     write(
         &root.join("home/config.json"),
         &json!({
-            "sources": {"claude": true, "omp": true, "codex": true, "opencode": false, "gemini": false},
+            "sources": {"claude": true, "omp": true, "codex": true, "opencode": false, "gemini": false, "pi": false, "antigravity": false},
             "paths": {
                 "claude": claude.to_string_lossy(),
                 "omp": omp.to_string_lossy(),
@@ -218,4 +219,169 @@ fn mcp_stdio_smoke() {
         .unwrap()
         .contains("XYZZY_PINEAPPLE_42"));
     assert_eq!(messages[3]["result"]["isError"], true);
+}
+
+#[test]
+fn pi_sessions_are_imported() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let pi = root.join("pi");
+    write(
+        &pi.join("agent/sessions/p/s.jsonl"),
+        concat!(
+            r#"{"type":"session","version":3,"id":"pi-one","timestamp":"2026-02-01T00:00:00Z","cwd":"/work/pi"}"#,
+            "\n",
+            r#"{"type":"message","id":"p1","timestamp":"2026-02-01T00:00:02Z","message":{"role":"user","content":[{"type":"text","text":"PI_MARKER_42 find the session"}]}}"#,
+            "\n",
+            r#"{"type":"message","id":"p2","timestamp":"2026-02-01T00:00:03Z","message":{"role":"assistant","content":[{"type":"text","text":"The pi session is readable."}]}}"#,
+        ),
+    );
+    write(
+        &root.join("home/config.json"),
+        &json!({
+            "sources": {"claude": false, "omp": false, "codex": false, "opencode": false, "gemini": false, "pi": true, "antigravity": false},
+            "paths": {"pi": pi.to_string_lossy()}
+        })
+        .to_string(),
+    );
+    let home = root.join("home");
+    let summary = ingest(&home, false, true, &[]).unwrap();
+    assert_eq!(summary.sessions, 1);
+    let db = Database::open_read(&home).unwrap();
+    let hits = search(
+        &db,
+        &SearchOptions {
+            query: "PI_MARKER_42",
+            harness: Some("pi"),
+            cwd: None,
+            since: None,
+            limit: 5,
+        },
+    )
+    .unwrap();
+    assert_eq!(hits[0].sid, "pi:pi-one");
+}
+
+#[test]
+fn antigravity_search_index_is_imported() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let db_path = root.join("conversation_summaries.db");
+    let conn = Connection::open(&db_path).unwrap();
+    conn.execute_batch(
+        "CREATE TABLE conversation_summaries (
+             conversation_id TEXT, title TEXT, workspace_uris TEXT, last_modified_time TEXT
+         );
+         CREATE TABLE conversations_fts_content (
+             id INTEGER PRIMARY KEY, c0 TEXT, c1 INTEGER, c4 TEXT,
+             c10 TEXT, c11 TEXT, c13 TEXT, c14 TEXT
+         );",
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO conversation_summaries VALUES ('conv-1', 'Antigravity fixture', '[\"/work/ag\"]', '2026-03-01T10:00:00Z')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO conversations_fts_content (c0, c1, c4, c10, c11, c13, c14)
+         VALUES ('conv-1', 0, '2026-03-01T10:00:00Z', 'Antigravity fixture', '[\"/work/ag\"]',
+                 'ANTIGRAVITY_MARKER_9 find this', 'The Antigravity result is ready.')",
+        [],
+    )
+    .unwrap();
+    drop(conn);
+    write(
+        &root.join("home/config.json"),
+        &json!({
+            "sources": {"claude": false, "omp": false, "codex": false, "opencode": false, "gemini": false, "pi": false, "antigravity": true},
+            "paths": {"antigravity": db_path.to_string_lossy()}
+        })
+        .to_string(),
+    );
+    let home = root.join("home");
+    let summary = ingest(&home, false, true, &[]).unwrap();
+    assert_eq!(summary.sessions, 1);
+    let db = Database::open_read(&home).unwrap();
+    let hits = search(
+        &db,
+        &SearchOptions {
+            query: "ANTIGRAVITY_MARKER_9",
+            harness: Some("antigravity"),
+            cwd: None,
+            since: None,
+            limit: 5,
+        },
+    )
+    .unwrap();
+    assert_eq!(hits[0].sid, "antigravity:conv-1");
+    let text = read_session(&db, "antigravity:conv-1", 1, 10, 24_000).unwrap();
+    assert!(text.contains("ANTIGRAVITY_MARKER_9"));
+    assert!(text.contains("The Antigravity result is ready."));
+}
+
+#[test]
+fn raw_mode_matches_benchmark_semantics() {
+    let temp = fixture_home();
+    let home = temp.path().join("home");
+    let raw_home = home.join("raw");
+    let summary = agent_memory::raw::ingest(&home, true, true, &[]).unwrap();
+    assert_eq!(summary.sessions, 3);
+    assert!(raw_home.join("index.sqlite").exists());
+    let session_files = std::fs::read_dir(raw_home.join("sessions"))
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().extension().and_then(|s| s.to_str()) == Some("sqlite"))
+        .count();
+    assert_eq!(session_files, 3);
+
+    let policy = agent_memory::raw::Policy::default();
+    let list = agent_memory::raw::list(&home, None, None, None, None, &policy).unwrap();
+    assert_eq!(list.total_sessions, 3);
+    assert!(list.sessions.iter().any(|s| s.session_id == "omp:omp-one"));
+
+    // Raw FTS5 syntax: boolean and prefix operators must reach SQLite intact.
+    let result = agent_memory::raw::search(
+        &home,
+        &agent_memory::raw::SearchOptions {
+            query: "XYZZY AND PINEAPPLE",
+            session_ids: &[],
+            from_date: None,
+            to_date: None,
+            role: None,
+            limit: None,
+        },
+        &policy,
+    )
+    .unwrap();
+    assert_eq!(result.hits.len(), 1);
+    assert_eq!(result.hits[0].session_id, "claude:sess-claude");
+
+    let result = agent_memory::raw::search(
+        &home,
+        &agent_memory::raw::SearchOptions {
+            query: "OMP_MARK*",
+            session_ids: &[],
+            from_date: None,
+            to_date: None,
+            role: None,
+            limit: None,
+        },
+        &policy,
+    )
+    .unwrap();
+    assert_eq!(result.hits[0].session_id, "omp:omp-one");
+
+    let read =
+        agent_memory::raw::read(&home, "claude:sess-claude", Some(0), Some(1), None, &policy)
+            .unwrap();
+    assert_eq!(read.turns[0].seq, 0);
+    assert!(read.turns[0].content.contains("XYZZY_PINEAPPLE_42"));
+    // Raw mode is intentionally verbatim, including secret-shaped text.
+    assert!(read.turns[0]
+        .content
+        .contains("sk-abcdefghijklmnopqrstuvwxyz123456"));
+
+    let query = agent_memory::raw::sql(&home, "SELECT COUNT(*) AS n FROM turns", &policy).unwrap();
+    assert!(query.text.contains("\"n\":"));
 }

@@ -3,11 +3,13 @@ use anyhow::Result;
 use serde_json::Value;
 use std::path::Path;
 
+pub mod antigravity;
 pub mod claude;
 pub mod codex;
 pub mod gemini;
 pub mod omp;
 pub mod opencode;
+pub mod pi;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Adapter {
@@ -16,6 +18,8 @@ pub enum Adapter {
     Codex,
     OpenCode,
     Gemini,
+    Pi,
+    Antigravity,
 }
 
 impl Adapter {
@@ -26,6 +30,8 @@ impl Adapter {
             Self::Codex => "codex",
             Self::OpenCode => "opencode",
             Self::Gemini => "gemini",
+            Self::Pi => "pi",
+            Self::Antigravity => "antigravity",
         }
     }
 
@@ -36,6 +42,8 @@ impl Adapter {
             Self::Codex => codex::parse(path, config),
             Self::OpenCode => opencode::parse(path),
             Self::Gemini => gemini::parse(path),
+            Self::Pi => pi::parse(path),
+            Self::Antigravity => antigravity::parse(path),
         }
     }
 }
@@ -225,6 +233,8 @@ impl std::str::FromStr for Adapter {
             "codex" => Ok(Self::Codex),
             "opencode" => Ok(Self::OpenCode),
             "gemini" => Ok(Self::Gemini),
+            "pi" => Ok(Self::Pi),
+            "antigravity" => Ok(Self::Antigravity),
             _ => Err(()),
         }
     }
