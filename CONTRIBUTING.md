@@ -16,7 +16,7 @@ cargo test
 2. Register the adapter in `src/adapters/mod.rs`.
 3. Add discovery roots in `src/discover.rs`.
 4. Add a fixture and a test in `tests/integration.rs`.
-5. Document the source path and status in the README table.
+5. Document the source path and status in `docs/harnesses.md`.
 
 Adapters must be streaming, tolerate malformed JSONL lines, and never read credential stores. Redaction and size caps happen centrally in `src/ingest.rs`; adapters return raw text.
 

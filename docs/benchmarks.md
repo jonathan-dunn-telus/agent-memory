@@ -1,11 +1,11 @@
 # Benchmarks
 
-Two different measurements matter:
+Two measurements matter:
 
-1. **A reproducible synthetic benchmark** for raw-mode parity and query syntax.
-2. **A real local corpus** for ingest scale and warm search behavior.
+1. A reproducible synthetic benchmark for raw-mode parity and query syntax.
+2. A real local corpus for ingest scale and warm search behavior.
 
-These are not the article’s benchmark scores. They measure this implementation on its own machine.
+These are not the article's benchmark scores. They measure this implementation on its own machine.
 
 ## Reproduce the synthetic benchmark
 
@@ -40,7 +40,7 @@ The prefix result is the important behavioral difference: raw mode passes `needl
 
 ## Real local corpus
 
-Measured on the developer’s machine against real session history:
+Measured on the developer's machine against real session history:
 
 | Metric | Value |
 |---|---:|
@@ -56,4 +56,4 @@ Measured on the developer’s machine against real session history:
 
 - The synthetic corpus is short-turn, uniform text. It measures overhead and FTS behavior, not answer quality on LongMemEval, BEAM, or DolphinBench.
 - Raw mode intentionally stores verbatim turns. Do not benchmark it against a corpus containing secrets you would not put on disk.
-- The article’s published numbers use their Tardigrade setup and their model/prompt/grader configuration. This repository implements the same retrieval design, not their harness.
+- The article's published numbers use their Tardigrade setup and their model/prompt/grader configuration. This repository implements the same retrieval design, not their harness.

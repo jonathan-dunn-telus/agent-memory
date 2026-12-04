@@ -9,7 +9,7 @@
 - Added benchmark-parity raw mode: per-session SQLite logs, watermark-synced global `index.sqlite`, `porter unicode61` FTS5, and raw FTS5 MATCH syntax.
 - Added raw MCP tools `list`, `search`, `read`, and `query` with benchmark-compatible filters, limits, and JSON payloads.
 - Added `agent-memory --raw` CLI routing for ingest, search, sessions, read, sql, stats, and MCP.
-- Added a reproducible synthetic benchmark and recorded results in `BENCHMARKS.md`.
+- Added a reproducible synthetic benchmark and recorded results in `docs/benchmarks.md`.
 - Added adapters for pi (`~/.pi/agent/sessions`) and Antigravity (`conversation_summaries.db`), with discovery, MCP registration, fixtures, and docs.
 
 ## 0.1.2 — 2026-12-04
