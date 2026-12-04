@@ -13,7 +13,7 @@ categories = ["command-line-utilities", "development-tools"]
 anyhow = "1"
 chrono = "0.4"
 clap = { version = "4.5", features = ["derive", "env"] }
-dirs = "5"
+dirs = "7"
 libc = "0.2"
 regex = "1"
 rusqlite = { version = "0.32", features = ["bundled", "hooks"] }
