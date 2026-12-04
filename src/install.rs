@@ -144,8 +144,13 @@ fn source_root(adapter: &str, path: &Path) -> PathBuf {
 
 fn add_to_json(path: &Path, key_path: &[&str], entry: &Value) -> Result<()> {
     if path.exists() {
-        let mut data = read_json(path)
-            .ok_or_else(|| anyhow!("existing file is not valid JSON; not overwriting"))?;
+        let text = std::fs::read_to_string(path)?;
+        let mut data = if text.trim().is_empty() {
+            json!({})
+        } else {
+            serde_json::from_str(&text)
+                .map_err(|_| anyhow!("existing file is not valid JSON; not overwriting"))?
+        };
         let mut cursor = &mut data;
         for key in key_path {
             let object = cursor
@@ -546,4 +551,22 @@ pub fn install(home: &Path, dry_run: bool, no_ingest: bool, verbose: bool) -> Re
     println!("\nReady. Start a new harness session and ask:");
     println!("  \"Search my past sessions for …\"");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_json_config_is_initialized() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("mcp_config.json");
+        std::fs::write(&path, "").unwrap();
+        add_to_json(&path, &["mcpServers"], &json!({"command": "agent-memory"})).unwrap();
+        let value = read_json(&path).unwrap();
+        assert_eq!(
+            value["mcpServers"]["agent-memory"]["command"],
+            "agent-memory"
+        );
+    }
 }

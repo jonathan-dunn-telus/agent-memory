@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2026-12-04
+
+- Initialize empty harness MCP config files instead of skipping registration. Antigravity creates `~/.gemini/config/mcp_config.json` empty on first run.
+
 ## 0.2.0 — 2026-12-04
 
 - Added benchmark-parity raw mode: per-session SQLite logs, watermark-synced global `index.sqlite`, `porter unicode61` FTS5, and raw FTS5 MATCH syntax.
