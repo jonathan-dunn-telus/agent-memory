@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 2026-12-04
+
+- Redesigned terminal search results: hierarchy, relative timestamps, turn counts, dim metadata, colored roles and highlighted matches.
+- Added a short braille spinner for CLI searches; suppressed on non-TTYs, CI, and `NO_ANIMATION=1`.
+- Honor `NO_COLOR`, `CLICOLOR=0`, `FORCE_COLOR=1`, and `CLICOLOR_FORCE=1`.
+- Added `--json`-friendly plain rendering; MCP output remains unstyled.
+
 ## 0.1.1 — 2026-12-03
 
 - First-run installer now shows harness detection, MCP registration status, and live import progress.

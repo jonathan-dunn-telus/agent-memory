@@ -5,10 +5,11 @@ use crate::export::export;
 use crate::ingest::{ingest, ingest_with_progress, maybe_refresh, summary_line};
 use crate::install;
 use crate::mcp;
+use crate::render;
 use crate::search::{
-    format_hits, list_sessions, read_session, run_sql, search, stats, SearchOptions,
+    list_sessions, read_session, run_sql, search, stats, SearchHit, SearchOptions,
 };
-use crate::ui::Reporter;
+use crate::ui::{with_spinner, Reporter, Style};
 use crate::util::{db_path, default_home};
 use anyhow::{anyhow, Result};
 use clap::{Parser, Subcommand};
@@ -205,25 +206,50 @@ pub fn run(cli: Cli) -> Result<()> {
         } => {
             require_db(&home)?;
             let config = Config::load(&home)?;
-            if !no_refresh {
-                maybe_refresh(&home, &config, true);
+            if json {
+                if !no_refresh {
+                    maybe_refresh(&home, &config, true);
+                }
+                let db = Database::open_read(&home)?;
+                let hits = search(
+                    &db,
+                    &SearchOptions {
+                        query: &query,
+                        harness: harness.as_deref(),
+                        cwd: cwd.as_deref(),
+                        since: since.as_deref(),
+                        limit,
+                    },
+                )?;
+                println!("{}", serde_json::to_string_pretty(&hits)?);
+                return Ok(());
             }
-            let db = Database::open_read(&home)?;
-            let hits = search(
-                &db,
-                &SearchOptions {
-                    query: &query,
-                    harness: harness.as_deref(),
-                    cwd: cwd.as_deref(),
-                    since: since.as_deref(),
-                    limit,
+            let style = Style::detect();
+            let (hits, elapsed) = with_spinner(
+                "Searching sessions",
+                || -> Result<(Vec<SearchHit>, std::time::Duration)> {
+                    if !no_refresh {
+                        maybe_refresh(&home, &config, true);
+                    }
+                    let db = Database::open_read(&home)?;
+                    let started = std::time::Instant::now();
+                    let hits = search(
+                        &db,
+                        &SearchOptions {
+                            query: &query,
+                            harness: harness.as_deref(),
+                            cwd: cwd.as_deref(),
+                            since: since.as_deref(),
+                            limit,
+                        },
+                    )?;
+                    Ok((hits, started.elapsed()))
                 },
             )?;
-            if json {
-                println!("{}", serde_json::to_string_pretty(&hits)?);
-            } else {
-                println!("{}", format_hits(&hits, limit, false));
-            }
+            println!(
+                "{}",
+                render::search(&hits, &query, harness.as_deref(), elapsed, &style)
+            );
             Ok(())
         }
         Command::Read {

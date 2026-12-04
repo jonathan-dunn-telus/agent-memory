@@ -1,6 +1,6 @@
 use crate::adapters::Turn;
 use crate::db::Database;
-use crate::util::{fmt_ms, parse_since, truncate};
+use crate::util::{fmt_count, fmt_ms, parse_since, truncate};
 use anyhow::{anyhow, Result};
 use rusqlite::params_from_iter;
 use rusqlite::types::Value;
@@ -20,6 +20,7 @@ pub struct SearchHit {
     pub at: Option<i64>,
     pub snippet: Option<String>,
     pub score: f64,
+    pub turns: i64,
 }
 
 pub struct SearchOptions<'a> {
@@ -87,7 +88,7 @@ pub fn search(db: &Database, options: &SearchOptions<'_>) -> Result<Vec<SearchHi
             "SELECT t.id, t.session_key, t.seq, t.role, t.at,
                     snippet(turns_fts, -1, '»', '«', ' … ', 24) AS snip,
                     bm25(turns_fts, 1.0, 0.5, 0.35) AS score,
-                    s.sid, s.harness, s.cwd, s.title, s.started_at
+                    s.sid, s.harness, s.cwd, s.title, s.turns
              FROM turns_fts
              JOIN turns t ON t.id = turns_fts.rowid
              JOIN sessions s ON s.key = t.session_key
@@ -107,6 +108,7 @@ pub fn search(db: &Database, options: &SearchOptions<'_>) -> Result<Vec<SearchHi
                 at: row.get(4).ok(),
                 snippet: row.get(5).ok(),
                 score: row.get(6)?,
+                turns: row.get(11)?,
             })
         });
         match rows {
@@ -156,12 +158,12 @@ pub fn format_hits(hits: &[SearchHit], limit: usize, for_mcp: bool) -> String {
     let mut lines = Vec::new();
     for (index, (sid, group)) in grouped.iter().enumerate() {
         let first = group[0];
+        lines.push(format!("{}. {}", index + 1, sid));
         lines.push(format!(
-            "{}. {}  ·  {}  ·  {}",
-            index + 1,
-            sid,
+            "   {}  ·  {}  ·  {} turns",
             fmt_ms(first.at),
-            first.cwd.as_deref().unwrap_or("?")
+            first.cwd.as_deref().unwrap_or("?"),
+            fmt_count(first.turns)
         ));
         if let Some(title) = &first.title {
             lines.push(format!("   {}", truncate(title, 160)));
@@ -175,7 +177,7 @@ pub fn format_hits(hits: &[SearchHit], limit: usize, for_mcp: bool) -> String {
                 .collect::<Vec<_>>()
                 .join(" ");
             lines.push(format!(
-                "   [{} #{}] {}",
+                "   › {} #{}  {}",
                 hit.role,
                 hit.seq,
                 truncate(&snippet, 320)
@@ -188,12 +190,16 @@ pub fn format_hits(hits: &[SearchHit], limit: usize, for_mcp: bool) -> String {
                 "   read(session=\"{}\", from_seq={}, to_seq={})",
                 sid, start, end
             ));
+            lines.push(String::new());
         } else {
             lines.push(format!(
                 "   read: agent-memory read {} --from {} --to {}",
                 sid, start, end
             ));
         }
+    }
+    while lines.last().is_some_and(|line| line.is_empty()) {
+        lines.pop();
     }
     lines.join("\n")
 }

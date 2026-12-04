@@ -140,6 +140,37 @@ pub fn to_ms_str(value: &str) -> Option<i64> {
     None
 }
 
+pub fn fmt_relative(ms: Option<i64>) -> String {
+    let Some(ms) = ms else {
+        return "unknown".to_string();
+    };
+    let now = Utc::now().timestamp_millis();
+    let diff = now.saturating_sub(ms);
+    if diff < 60_000 {
+        "just now".to_string()
+    } else if diff < 3_600_000 {
+        format!("{}m ago", diff / 60_000)
+    } else if diff < 86_400_000 {
+        format!("{}h ago", diff / 3_600_000)
+    } else if diff < 30 * 86_400_000 {
+        format!("{}d ago", diff / 86_400_000)
+    } else {
+        fmt_ms(Some(ms))
+    }
+}
+
+pub fn fmt_count(value: i64) -> String {
+    let raw = value.to_string();
+    let mut out = String::new();
+    for (index, ch) in raw.chars().rev().enumerate() {
+        if index > 0 && index % 3 == 0 {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out.chars().rev().collect()
+}
+
 pub fn fmt_ms(ms: Option<i64>) -> String {
     let Some(ms) = ms else {
         return "?".to_string();

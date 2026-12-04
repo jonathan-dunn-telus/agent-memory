@@ -90,3 +90,106 @@ impl Reporter {
         println!("{summary}");
     }
 }
+
+/// Minimal ANSI styling that disappears when stdout is not a terminal.
+pub struct Style {
+    enabled: bool,
+}
+
+impl Style {
+    pub fn detect() -> Self {
+        let no_color = std::env::var_os("NO_COLOR").is_some();
+        let no_clicolor = std::env::var("CLICOLOR").ok().as_deref() == Some("0");
+        let dumb = std::env::var("TERM").ok().as_deref() == Some("dumb");
+        let forced = std::env::var_os("FORCE_COLOR").is_some()
+            || std::env::var_os("CLICOLOR_FORCE").is_some();
+        Self {
+            enabled: !no_color
+                && !no_clicolor
+                && !dumb
+                && (forced || std::io::stdout().is_terminal()),
+        }
+    }
+
+    pub fn plain() -> Self {
+        Self { enabled: false }
+    }
+
+    fn paint(&self, code: &str, text: &str) -> String {
+        if self.enabled {
+            format!("\x1b[{code}m{text}\x1b[0m")
+        } else {
+            text.to_string()
+        }
+    }
+
+    pub fn bold(&self, text: &str) -> String {
+        self.paint("1", text)
+    }
+
+    pub fn dim(&self, text: &str) -> String {
+        self.paint("2", text)
+    }
+
+    pub fn cyan(&self, text: &str) -> String {
+        self.paint("36", text)
+    }
+
+    pub fn green(&self, text: &str) -> String {
+        self.paint("32", text)
+    }
+
+    pub fn yellow(&self, text: &str) -> String {
+        self.paint("33", text)
+    }
+
+    pub fn accent(&self, text: &str) -> String {
+        self.paint("1;36", text)
+    }
+
+    pub fn match_text(&self, text: &str) -> String {
+        self.paint("1;33", text)
+    }
+}
+
+/// Run a short-lived operation behind a braille spinner on stderr.
+/// Disabled for non-TTYs, CI, and NO_ANIMATION=1 so pipes stay clean.
+pub fn with_spinner<T>(label: &str, f: impl FnOnce() -> T) -> T {
+    let enabled = std::io::stderr().is_terminal()
+        && std::env::var_os("NO_ANIMATION").is_none()
+        && std::env::var_os("CI").is_none()
+        && std::env::var("TERM").ok().as_deref() != Some("dumb");
+    if !enabled {
+        return f();
+    }
+
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    let stop = Arc::new(AtomicBool::new(false));
+    let worker_stop = Arc::clone(&stop);
+    let text = label.to_string();
+    let handle = std::thread::spawn(move || {
+        let frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+        let mut i = 0usize;
+        while !worker_stop.load(Ordering::Relaxed) {
+            let mut err = std::io::stderr().lock();
+            let _ = write!(err, "\r\x1b[2K  {} {}", frames[i % frames.len()], text);
+            let _ = err.flush();
+            i += 1;
+            std::thread::sleep(Duration::from_millis(70));
+        }
+    });
+
+    let started = Instant::now();
+    let result = f();
+    let minimum = Duration::from_millis(140);
+    if started.elapsed() < minimum {
+        std::thread::sleep(minimum - started.elapsed());
+    }
+    stop.store(true, Ordering::Relaxed);
+    let _ = handle.join();
+    let mut err = std::io::stderr().lock();
+    let _ = write!(err, "\r\x1b[2K");
+    let _ = err.flush();
+    result
+}

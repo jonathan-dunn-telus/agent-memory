@@ -11,11 +11,19 @@ Local, lossless session memory for coding agents. One Rust binary, SQLite FTS5, 
 ```text
 $ agent-memory search "typesafe gateway" --harness omp --limit 2
 
-1. omp:01a1500f-6476-75dd-9222-1336828f5d23  ·  2026-11-13 00:36  ·  /work/gar
-   ROAD: pi-durable-roadmap-chief
-   [assistant #25295] … I also started the »TypeSafe« »gateway« change; it is not done yet. **TypeSafe gateway (#1351)** …
-   read: agent-memory read omp:01a1500f-... --from 25293 --to 25307
+  ◆ agent-memory  search
+    "typesafe gateway"  ·  omp  ·  2 sessions  ·  18 ms
+
+   1  omp:01a1500f-6476-75dd-9222-1336828f5d23
+      ~/orca/workspaces/open-inspect/gar  ·  20d ago  ·  41,530 turns
+      ROAD: pi-durable-roadmap-chief
+      › assistant #25295  … I also started the TypeSafe gateway change; it is not done yet…
+      → agent-memory read omp:01a1500f-... --from 25293 --to 25307
 ```
+
+Terminal styling is applied only on a TTY. `NO_COLOR=1` disables it, `FORCE_COLOR=1`
+forces it, and `NO_ANIMATION=1` disables the search spinner. Piped output and
+`--json` stay machine-readable.
 
 ## Why this works
 
