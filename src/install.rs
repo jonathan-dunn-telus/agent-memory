@@ -502,14 +502,22 @@ fn register_harnesses(command: &[String], dry_run: bool, verbose: bool) -> usize
     wrote
 }
 
-pub fn install(home: &Path, dry_run: bool, no_ingest: bool, verbose: bool) -> Result<()> {
+pub fn install(
+    home: &Path,
+    dry_run: bool,
+    no_ingest: bool,
+    verbose: bool,
+    quiet: bool,
+) -> Result<()> {
     if !dry_run {
         ensure_home(home)?;
     }
     let command = mcp_command(home);
-    println!("agent-memory {}", env!("CARGO_PKG_VERSION"));
-    println!("Data       {}", home.display());
-    println!("Database   {}", database_summary(home));
+    if !quiet {
+        println!("agent-memory {}", env!("CARGO_PKG_VERSION"));
+        println!("Data       {}", home.display());
+        println!("Database   {}", database_summary(home));
+    }
     let config = Config::load(home)?;
     let sources = discover(&config);
     print_harnesses(&sources);
@@ -548,8 +556,10 @@ pub fn install(home: &Path, dry_run: bool, no_ingest: bool, verbose: bool) -> Re
         println!("\nSkipped import (--no-ingest).");
     }
 
-    println!("\nReady. Start a new harness session and ask:");
-    println!("  \"Search my past sessions for …\"");
+    if !quiet {
+        println!("\nReady. Start a new harness session and ask:");
+        println!("  \"Search my past sessions for …\"");
+    }
     Ok(())
 }
 

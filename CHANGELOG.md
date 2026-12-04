@@ -1,9 +1,14 @@
 # Changelog
 
+## 0.2.2 — 2026-12-04
+
+- The one-line installer now runs first-run setup automatically and prints a branded progress flow with a download spinner.
+- Added `agent-memory install --quiet` for installer-driven setup; use `SETUP=0` for a binary-only install.
+- Initialize empty harness MCP config files instead of refusing registration.
+
 ## 0.2.1 — 2026-12-04
 
 - Initialize empty harness MCP config files instead of skipping registration. Antigravity creates `~/.gemini/config/mcp_config.json` empty on first run.
-- The installer now runs first-run setup automatically; use `SETUP=0` for a binary-only install.
 
 ## 0.2.0 — 2026-12-04
 

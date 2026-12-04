@@ -166,6 +166,9 @@ pub enum Command {
         /// Print full registration commands and paths
         #[arg(long)]
         verbose: bool,
+        /// Minimal output for the one-line installer
+        #[arg(long)]
+        quiet: bool,
     },
 }
 
@@ -354,7 +357,8 @@ pub fn run(cli: Cli) -> Result<()> {
             dry_run,
             no_ingest,
             verbose,
-        } => install::install(&home, dry_run, no_ingest, verbose),
+            quiet,
+        } => install::install(&home, dry_run, no_ingest, verbose, quiet),
     }
 }
 
