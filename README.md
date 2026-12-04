@@ -49,6 +49,14 @@ agent-memory install
 
 The release binary is self-contained: no runtime, Node, Python, or database server. Windows users download the release `.zip` and run `agent-memory install`.
 
+## Uninstall
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jonathan-dunn-telus/agent-memory/main/uninstall.sh | sh
+```
+
+Use `KEEP_DATA=1` to preserve the index or `DRY_RUN=1` to preview changes.
+
 ## Quick start
 
 ```bash

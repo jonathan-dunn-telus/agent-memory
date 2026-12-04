@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added `uninstall.sh` for one-command removal of the binary, MCP registrations, and index. `KEEP_DATA=1` preserves history; `DRY_RUN=1` previews changes.
+
 ## 0.2.2 — 2026-12-04
 
 - The one-line installer now runs first-run setup automatically and prints a branded progress flow with a download spinner.
