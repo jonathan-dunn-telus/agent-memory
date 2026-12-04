@@ -104,10 +104,11 @@ impl Style {
         let forced = std::env::var_os("FORCE_COLOR").is_some()
             || std::env::var_os("CLICOLOR_FORCE").is_some();
         Self {
-            enabled: !no_color
-                && !no_clicolor
-                && !dumb
-                && (forced || std::io::stdout().is_terminal()),
+            enabled: if forced {
+                !dumb
+            } else {
+                !no_color && !no_clicolor && !dumb && std::io::stdout().is_terminal()
+            },
         }
     }
 
