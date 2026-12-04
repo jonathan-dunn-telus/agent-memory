@@ -49,10 +49,16 @@ install -m 755 "${tmp}/${BIN}" "${INSTALL_DIR}/${BIN}"
 
 echo "Installed ${INSTALL_DIR}/${BIN}"
 echo
-case ":${PATH}:" in
-  *":${INSTALL_DIR}:"*) ;;
-  *) echo "Add ${INSTALL_DIR} to PATH, then restart your shell." ;;
-esac
-echo "Next:"
-echo "  ${BIN} doctor"
-echo "  ${BIN} install"
+
+if [ "${SETUP:-1}" = "0" ]; then
+  case ":${PATH}:" in
+    *":${INSTALL_DIR}:"*) ;;
+    *) echo "Add ${INSTALL_DIR} to PATH, then restart your shell." ;;
+  esac
+  echo "Next:"
+  echo "  ${BIN} doctor"
+  echo "  ${BIN} install"
+else
+  echo "Running first-run setup..."
+  "${INSTALL_DIR}/${BIN}" install
+fi

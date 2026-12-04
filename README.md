@@ -29,12 +29,17 @@ SQLite FTS5 gives cheap lexical recall; SQL gives aggregates. Stronger models wr
 ## Install
 
 ```bash
-# macOS / Linux
+# macOS / Linux: install, register MCP, and import in one command
 curl -fsSL https://raw.githubusercontent.com/jonathan-dunn-telus/agent-memory/main/install.sh | sh
-agent-memory install
 ```
 
-`agent-memory install` detects installed harnesses, registers the MCP server, and imports existing sessions. Use `--dry-run` to inspect every change first.
+The installer downloads the binary, then runs `agent-memory install` to detect harnesses, register MCP, and import existing sessions.
+
+For the binary only:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jonathan-dunn-telus/agent-memory/main/install.sh | SETUP=0 sh
+```
 
 ```bash
 # Cargo
